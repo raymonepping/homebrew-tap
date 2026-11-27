@@ -1,9 +1,9 @@
 class GenerateProject < Formula
-  desc "Scaffold projects with local Claude Code and Codex workspaces"
+  desc "Scaffold projects with local Claude Code, Codex and Bob workspaces"
   homepage "https://github.com/raymonepping/generate_project"
-  version "2.4.0"
-  url "https://github.com/raymonepping/generate_project/archive/refs/tags/v2.4.0.tar.gz"
-  sha256 "362700d0a780914b68a8ec4a9fe073f220323c9dc4f9dccb8b39df400547df1c"
+  version "2.5.0"
+  url "https://github.com/raymonepping/generate_project/archive/refs/tags/v2.5.0.tar.gz"
+  sha256 "e7c76df30d2c046225e3d5657a2d83eb7eb5ad9379ab8ff8cbffe5a85a844b7a"
   license "GPL-3.0-only"
 
   depends_on "bash"
@@ -28,8 +28,12 @@ class GenerateProject < Formula
       Add Codex to an existing project:
         generate_project --codex-only . --type node
 
-      Codex templates are bundled. Personal overrides may be placed in:
+      Add Bob to an existing project:
+        generate_project --bob-only .
+
+      Codex and Bob templates are bundled. Personal overrides may be placed in:
         ~/.config/generate_project/codex/
+        ~/.config/generate_project/bob/
       Claude templates remain private and are loaded from:
         ~/.config/generate_project/claude/
 
@@ -40,6 +44,9 @@ class GenerateProject < Formula
   end
 
   test do
+    assert_equal "generate_project #{version}", shell_output("#{bin}/generate_project --version").strip
+    assert_match "--codex-only", shell_output("#{bin}/generate_project --help")
+    assert_match "--bob-only", shell_output("#{bin}/generate_project --help")
     project = testpath/"existing"
     project.mkpath
     system bin/"generate_project", "--project", project, "--codex-only", "--type", "node", "--prefix", "brew"
@@ -47,9 +54,21 @@ class GenerateProject < Formula
     assert_match "Stack: node", (project/"AGENTS.md").read
     assert_match "`brew-`", (project/"AGENTS.md").read
     assert_path_exists project/".agents/skills/project-checks/SKILL.md"
-    assert_path_exists project/".agents/skills/project-context/SKILL.md"
     assert_path_exists project/".agents/skills/scoped-resources/SKILL.md"
+    assert_path_exists project/".agents/skills/project-context/SKILL.md"
     assert_path_exists project/".codex/config.toml"
-    assert_equal "generate_project #{version}", shell_output("#{bin}/generate_project --version").strip
+
+    handwritten = testpath/"handwritten"
+    handwritten.mkpath
+    (handwritten/"AGENTS.md").write "# Existing\n\n## Operate\n\n- Keep this guidance.\n"
+    system bin/"generate_project", "--codex-only", handwritten, "--prefix", "brew"
+    assert_match "`brew-`", (handwritten/"AGENTS.md").read
+    assert_match "- Keep this guidance.", (handwritten/"AGENTS.md").read
+
+    bob = testpath/"bob"
+    bob.mkpath
+    system bin/"generate_project", "--bob-only", bob
+    assert_match "mcpServers", (bob/".bob/mcp.json").read
+    assert_path_exists bob/".bob/custom_modes.yaml"
   end
 end
